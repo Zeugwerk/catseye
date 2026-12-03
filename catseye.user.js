@@ -619,7 +619,7 @@
       ...HL_TYPES.map((t) => `::highlight(tcv-${t}) { color: ${COLORS[t]}; }`),
       `html[data-tcv-xml="hide"] [data-tcv-noise] { display: none !important; }`,
       `[data-tcv-mode="tc"] > :not(.tcv-host) { display: none !important; }`,
-      `tr[data-tcv-head] > td.diff-text-cell, tr[data-tcv-head] > td.blob-code, [data-qa="code-line"][data-tcv-head] { box-shadow: inset 0 1px 0 color-mix(in srgb, ${UI.accent} 50%, transparent); }`,
+      `tr[data-tcv-head] > td[data-diff-cell="text"], tr[data-tcv-head] > td.diff-text-cell, tr[data-tcv-head] > td.blob-code, [data-qa="code-line"][data-tcv-head] { box-shadow: inset 0 1px 0 color-mix(in srgb, ${UI.accent} 50%, transparent); }`,
     ].join('\n');
     const style = document.createElement('style');
     style.id = 'tcv-style';
@@ -784,18 +784,41 @@
   //   col: 'u' (unified) | 'l' | 'r' (split view) } or { reset: true } at a hunk boundary.
   const lineAdapters = [
     {
-      id: 'github-diff', // commit pages and the current "Files changed" view
+      // Commit pages and both pull request views: /pull/N/files and the newer /pull/N/changes.
+      // The newer view generates its class names (diffTextCell__iDACzF), so cells are found by
+      // their data-diff-* attributes, with the older fixed class names as a fallback.
+      id: 'github-diff',
       files: () => $$('table[aria-label^="Diff for:"]').map((t) => ({ root: t, path: t.getAttribute('aria-label').slice(9) })),
       lines(file) {
         const out = [];
-        for (const tr of file.root.querySelectorAll('tr.diff-line-row')) {
-          if (tr.querySelector('.diff-hunk-cell')) { out.push({ reset: true }); continue; }
-          const cells = tr.querySelectorAll('td.diff-text-cell');
+        let lastL = null;
+        let lastR = null;
+        for (const tr of file.root.querySelectorAll('tr')) {
+          const cells = tr.querySelectorAll('td[data-diff-cell="text"], td.diff-text-cell');
+          if (!cells.length) {
+            if (tr.querySelector('td.diff-hunk-cell, td[data-diff-cell="hunk"], td[class*="HunkCell"]')) {
+              out.push({ reset: true });
+              lastL = lastR = null;
+            }
+            continue;
+          }
+          // data-diff-line-key="b:8-l:8-r:8" carries the old and new line numbers; a jump in
+          // either one is a hunk boundary even where no hunk row is recognised.
+          const key = /l:(\w+)-r:(\w+)/.exec(cells[0].getAttribute('data-diff-line-key') || '');
+          if (key) {
+            const l = key[1] === 'null' ? null : Number(key[1]);
+            const r = key[2] === 'null' ? null : Number(key[2]);
+            if ((l != null && lastL != null && l !== lastL + 1) || (r != null && lastR != null && r !== lastR + 1)) out.push({ reset: true });
+            if (l != null) lastL = l;
+            if (r != null) lastR = r;
+          }
           cells.forEach((td, idx) => {
-            const code = td.querySelector('code.diff-text');
-            const el = code && code.querySelector('.diff-text-inner');
+            const code = td.querySelector('code');
+            const el = code && code.querySelector('[data-diff-text-inner], .diff-text-inner');
             if (!el) return;
-            const kind = code.classList.contains('addition') ? 'add' : code.classList.contains('deletion') ? 'del' : 'ctx';
+            const type = code.getAttribute('data-diff-type') ||
+              (code.classList.contains('addition') ? 'addition' : code.classList.contains('deletion') ? 'deletion' : '');
+            const kind = type === 'addition' ? 'add' : type === 'deletion' ? 'del' : 'ctx';
             out.push({ el, row: tr, kind, col: cells.length > 1 ? (idx === 0 ? 'l' : 'r') : 'u' });
           });
         }

@@ -4,7 +4,7 @@ A userscript that makes TwinCAT 3 sources readable on GitHub and Bitbucket Cloud
 
 ## What it does
 
-**In diffs** (GitHub commits and pull requests, Bitbucket Cloud pull requests and commits):
+**In diffs** (GitHub commits and pull requests, including the newer Files changed view, and Bitbucket Cloud pull requests and commits):
 
 - Structured Text inside the XML gets syntax highlighting: keywords, types, literals, strings, comments, pragmas and calls.
 - The XML disappears (**Hide**, the default): `<Declaration><![CDATA[`, `]]></ST>`, `<Implementation>`, closing tags and `LineIds` are removed, so `<ST><![CDATA[IF bReady THEN` reads `IF bReady THEN`.
