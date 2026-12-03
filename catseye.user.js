@@ -259,7 +259,9 @@
   /**
    * Classifies one line of a TwinCAT file. st.cdata is true inside CDATA, false outside and
    * null when unknown (a diff hunk starting in the middle of a file); st is updated in place.
-   * Returns { tokens, noise: 'lineids' | 'scaffold' | null, header: {tag, name} | null }.
+   * Returns { tokens, code, noise: 'lineids' | 'scaffold' | null, header: {tag, name} | null };
+   * code is true when the line holds Structured Text. Headers of the file's own object
+   * (<POU>, <DUT>, <GVL>, <Itf>) count as scaffolding: the declaration names the object anyway.
    */
   function classifyLine(text, st) {
     const tokens = [];
@@ -278,7 +280,7 @@
         st.cdata = true;
       } else {
         code(0, text.length); // still unknown; most likely code
-        return { tokens, noise: null, header: null };
+        return { tokens, code: codeChars > 0, noise: null, header: null };
       }
     }
 
@@ -316,10 +318,43 @@
         noise = 'scaffold';
       } else {
         const m = HEADER_RE.exec(text);
-        if (m) header = { tag: m[1], name: m[2] };
+        if (m && TOP_LEVEL_TAGS.has(m[1])) noise = 'scaffold';
+        else if (m) header = { tag: m[1], name: m[2] };
       }
     }
-    return { tokens, noise, header };
+    return { tokens, code: codeChars > 0, noise, header };
+  }
+
+  const TOP_LEVEL_TAGS = new Set(['POU', 'DUT', 'GVL', 'Itf']);
+  const HEADER_LABELS = { Method: 'METHOD', Property: 'PROPERTY', Get: 'GET', Set: 'SET', Action: 'ACTION', Transition: 'TRANSITION' };
+
+  /**
+   * Plans how a classified line reads with its XML removed: object headers become
+   * "METHOD Name", code lines lose their XML prefix and suffix, and every other line stays as
+   * it is (graphical implementations are XML, and their changes should stay visible).
+   * Returns { text, tokens, replacement, cuts } with tokens in the coordinates of the new text:
+   * either the whole line is replaced, or the ranges in cuts ({s, e}) are removed from it.
+   */
+  function stripLine(text, res) {
+    if (res.header) {
+      const { tag, name } = res.header;
+      const label = HEADER_LABELS[tag] || tag.toUpperCase();
+      const withName = tag !== 'Get' && tag !== 'Set';
+      const replacement = withName ? `${label} ${name}` : label;
+      const tokens = [{ s: 0, e: label.length, t: 'xtag' }];
+      if (withName) tokens.push({ s: label.length + 1, e: replacement.length, t: 'xname' });
+      return { text: replacement, tokens, replacement, cuts: null };
+    }
+    if (!res.code) return { text, tokens: res.tokens, replacement: null, cuts: [] };
+    const isXml = (t) => t.t === 'xml' || t.t === 'noise';
+    const cuts = res.tokens.filter(isXml).sort((a, b) => a.s - b.s);
+    let out = '';
+    let i = 0;
+    for (const c of cuts) { out += text.slice(i, c.s); i = c.e; }
+    out += text.slice(i);
+    const shift = (x) => cuts.reduce((d, c) => (c.e <= x ? d - (c.e - c.s) : d), x);
+    const tokens = res.tokens.filter((t) => !isXml(t)).map((t) => ({ s: shift(t.s), e: shift(t.e), t: t.t }));
+    return { text: out, tokens, replacement: null, cuts };
   }
 
   // ---------------------------------------------------------------------------
@@ -522,7 +557,7 @@
     return { kind: obj.name, label, name: obj.attrs.Name || '', sections };
   }
 
-  const core = { tokenizeST, classifyLine, newState, cloneState, parseXml, parseTwinCAT, signature };
+  const core = { tokenizeST, classifyLine, stripLine, newState, cloneState, parseXml, parseTwinCAT, signature };
 
   if (typeof document === 'undefined') {
     if (typeof module === 'object' && module.exports) module.exports = core;
@@ -663,13 +698,81 @@
       lineCache.delete(el);
       tracked.delete(el);
     }
+    for (const node of changedNodes) if (!node.isConnected) changedNodes.delete(node);
   }
 
   function clearHighlights() {
     for (const t of HL_TYPES) if (registry[t]) registry[t].clear();
     lineCache = new WeakMap();
     tracked.clear();
+    restoreAllText();
     for (const el of $$('[data-tcv-noise],[data-tcv-head]')) { el.removeAttribute('data-tcv-noise'); el.removeAttribute('data-tcv-head'); }
+  }
+
+  // Hide mode rewrites the text of diff lines, never their elements, which belong to the page.
+  // Each rewritten text node remembers its original text, so lines can be re-read and restored.
+  const nodeText = new WeakMap(); // Text -> { orig, shown }
+  const changedNodes = new Set();
+
+  function readLine(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    let text = '';
+    let node;
+    while ((node = walker.nextNode())) {
+      const saved = nodeText.get(node);
+      // If the page has rewritten the node since, its current text is the original.
+      const orig = saved && saved.shown === node.data ? saved.orig : node.data;
+      parts.push({ node, orig });
+      text += orig;
+    }
+    return { text, parts };
+  }
+
+  function showNodeText(node, orig, shown) {
+    if (shown === orig) {
+      if (changedNodes.has(node)) {
+        if (node.data !== orig) node.data = orig;
+        nodeText.delete(node);
+        changedNodes.delete(node);
+      }
+      return;
+    }
+    if (node.data !== shown) node.data = shown;
+    nodeText.set(node, { orig, shown });
+    changedNodes.add(node);
+  }
+
+  /** Writes a stripLine plan into the line's text nodes; a plan without cuts restores the line. */
+  function showLine(parts, plan) {
+    if (plan.replacement != null) {
+      parts.forEach((p, i) => showNodeText(p.node, p.orig, i === 0 ? plan.replacement : ''));
+      return;
+    }
+    let pos = 0;
+    for (const p of parts) {
+      const start = pos;
+      const end = pos + p.orig.length;
+      pos = end;
+      let out = '';
+      let i = start;
+      for (const c of plan.cuts) {
+        if (c.e <= i || c.s >= end) continue;
+        if (c.s > i) out += p.orig.slice(i - start, c.s - start);
+        i = Math.min(c.e, end);
+      }
+      out += p.orig.slice(i - start);
+      showNodeText(p.node, p.orig, out);
+    }
+  }
+
+  function restoreAllText() {
+    for (const node of changedNodes) {
+      const saved = nodeText.get(node);
+      if (saved && node.data === saved.shown) node.data = saved.orig;
+      nodeText.delete(node);
+    }
+    changedNodes.clear();
   }
 
   function setAttr(el, name, value) {
@@ -771,13 +874,16 @@
     let sOld = newState();
     let sNew = newState();
     const rows = new Map();
+    const strip = settings.xml === 'hide' && adapter.rowHide !== false;
     for (const rec of adapter.lines(file)) {
       if (rec.reset) { sOld = newState(rec.cdata); sNew = newState(rec.cdata); continue; }
-      const text = rec.el.textContent;
+      const { text, parts } = readLine(rec.el);
       const st = rec.kind === 'del' || rec.col === 'l' ? sOld : sNew;
       const res = classifyLine(text, st);
       if (rec.kind === 'ctx' && rec.col === 'u') sOld = cloneState(sNew);
-      applyLine(rec.el, text, res.tokens);
+      const plan = strip ? stripLine(text, res) : { text, tokens: res.tokens, replacement: null, cuts: [] };
+      showLine(parts, plan);
+      applyLine(rec.el, plan.text, plan.tokens);
       if (rec.row && adapter.rowHide !== false) {
         const prev = rows.get(rec.row);
         rows.set(rec.row, {
@@ -1082,7 +1188,7 @@
           <div class="ttl">${NAME}</div>
           <label><input type="checkbox" data-k="hl"> Highlight Structured Text</label>
           <div class="row">XML scaffolding <span class="seg"><button data-xml="dim">Dim</button><button data-xml="hide">Hide</button></span></div>
-          <div class="hint">Hide removes LineIds and closing tags from diffs.</div>
+          <div class="hint">Hide removes the XML from diffs and shows object headers as METHOD Name.</div>
         </div>
         <button class="main" title="${NAME} settings">TwinCAT</button>
       </div>`;

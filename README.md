@@ -7,11 +7,12 @@ A userscript that makes TwinCAT 3 sources readable on GitHub and Bitbucket Cloud
 **In diffs** (GitHub commits and pull requests, Bitbucket Cloud pull requests and commits):
 
 - Structured Text inside the XML gets syntax highlighting: keywords, types, literals, strings, comments, pragmas and calls.
-- XML scaffolding (`<Declaration><![CDATA[`, `]]></ST>`, `<Implementation>`) is dimmed; `Id` GUIDs and `LineIds` blocks are dimmed further.
-- Object headers such as `<Method Name="Clear">` keep the name in the accent colour and get a separator line, so you can see which method a change belongs to.
-- **Hide** mode (TwinCAT button, bottom left) removes `LineIds`, closing tags and empty scaffolding lines from the diff.
+- The XML disappears (**Hide**, the default): `<Declaration><![CDATA[`, `]]></ST>`, `<Implementation>`, closing tags and `LineIds` are removed, so `<ST><![CDATA[IF bReady THEN` reads `IF bReady THEN`.
+- Object headers such as `<Method Name="Clear" Id="{...}">` read `METHOD Clear`, with a separator line above each method, property, accessor, action and transition.
+- Graphical implementations (SFC, CFC, FBD, LD) are XML themselves; their lines stay visible, dimmed, so chart changes can still be reviewed.
+- **Dim** (TwinCAT button, bottom left) shows the original XML again, faded.
 
-The page itself is not rewritten: colours are applied with the CSS Custom Highlight API, so inline comments, line selection and the host's own scripts keep working.
+Colours are applied with the CSS Custom Highlight API, and Hide only changes the text inside existing lines (each line keeps its original text, so Dim restores it exactly). Bitbucket's and GitHub's own elements are never moved or removed, so inline comments, line selection and the host's own scripts keep working.
 
 **In file views** (GitHub file view, Bitbucket source view, raw files):
 

@@ -81,6 +81,7 @@ test('classifier: whole file from the first line', () => {
   assert.ok(!get.tokens.some((t) => t.t === 'xname'), 'accessor names repeat the tag and stay faint');
   assert.ok(method.tokens.some((t) => t.t === 'noise'), 'the Id attribute is dimmed further');
 
+  assert.equal(find('<POU Name="FB_Sample"').noise, 'scaffold', 'the file object header is scaffolding');
   assert.equal(find('</Implementation>').noise, 'scaffold');
   assert.equal(find('<?xml').noise, 'scaffold');
   assert.equal(find('<LineIds Name="FB_Sample">').noise, 'lineids');
@@ -107,6 +108,30 @@ test('classifier: a hunk that starts on XML', () => {
   const code = core.classifyLine('      <ST><![CDATA[IF a THEN', st);
   assert.deepEqual(tokensOf('      <ST><![CDATA[IF a THEN', code.tokens), ['xml:      <ST><![CDATA[', 'kw:IF', 'kw:THEN']);
   assert.equal(st.cdata, true);
+});
+
+test('stripLine: XML removed from code lines, headers rewritten', () => {
+  const st = core.newState(false);
+  const strip = (line) => {
+    const res = core.classifyLine(line, st);
+    const out = core.stripLine(line, res);
+    return { text: out.text, tokens: tokensOf(out.text, out.tokens), replacement: out.replacement };
+  };
+  strip('  <POU Name="FB_Sample" Id="{x}">');
+  assert.deepEqual(strip('    <Declaration><![CDATA[FUNCTION_BLOCK FB_Sample'), {
+    text: 'FUNCTION_BLOCK FB_Sample', tokens: ['kw:FUNCTION_BLOCK', 'def:FB_Sample'], replacement: null,
+  });
+  assert.equal(strip('  nCount : UDINT; // count').text, '  nCount : UDINT; // count');
+  assert.deepEqual(strip('END_VAR]]></Declaration>'), { text: 'END_VAR', tokens: ['kw:END_VAR'], replacement: null });
+  assert.deepEqual(strip('    <Method Name="Process" Id="{y}">'), {
+    text: 'METHOD Process', tokens: ['xtag:METHOD', 'xname:Process'], replacement: 'METHOD Process',
+  });
+  assert.equal(strip('      <Get Name="Get" Id="{z}">').text, 'GET');
+  assert.deepEqual(strip('        <ST><![CDATA[Count := nCount;]]></ST>').tokens, []);
+  assert.equal(strip('        <ST><![CDATA[x := 1;]]></ST>').text, 'x := 1;');
+  // Lines without Structured Text keep their XML (graphical implementations stay reviewable).
+  assert.equal(strip('    <Implementation>').text, '    <Implementation>');
+  assert.equal(strip('        <XmlArchive>').text, '        <XmlArchive>');
 });
 
 test('parser: sections, labels and line numbers', () => {
