@@ -5,6 +5,7 @@
 <p align="center">
   Readable TwinCAT 3 sources on GitHub and Bitbucket.<br>
   <a href="https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js"><b>Install</b></a>
+  &nbsp;·&nbsp; <a href="https://greasyfork.org/scripts/608913-cat-s-eye">Greasy Fork</a>
   &nbsp;·&nbsp; a userscript by <a href="https://zeugwerk.at">Zeugwerk</a>
 </p>
 
@@ -23,6 +24,7 @@ TwinCAT stores every POU, DUT, GVL and interface as XML with the Structured Text
 1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
    - Chrome, Edge, Vivaldi and other Chromium browsers: open the manager's extension details and turn on **Allow User Scripts** (or **Developer mode** on the extensions page); without it, the manager cannot run scripts.
 2. Open **[catseye.user.js](https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js)**. The manager shows its install page with the script's name, version and the sites it runs on; click **Install**.
+   - Or install it from **[Greasy Fork](https://greasyfork.org/scripts/608913-cat-s-eye)** with the *Install this script* button. Both are the same script; a copy installed from Greasy Fork updates from Greasy Fork, one installed from the link above updates from GitHub releases.
 3. Open a pull request or commit with `.TcPOU`, `.TcDUT`, `.TcGVL` or `.TcIO` changes on GitHub or Bitbucket, or one of those files.
 
 Updates arrive by themselves: the manager checks the same link (Tampermonkey once a day by default) and installs a release with a higher version. To update right away, use the manager's *Check for updates*.
