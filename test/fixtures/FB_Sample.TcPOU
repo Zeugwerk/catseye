@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.12">
+  <POU Name="FB_Sample" Id="{0a1b2c3d-0000-4000-8000-000000000001}" SpecialFunc="None">
+    <Declaration><![CDATA[{attribute 'hide_all_locals'}
+FUNCTION_BLOCK FB_Sample EXTENDS FB_Base IMPLEMENTS I_Sample
+VAR_INPUT
+  bEnable : BOOL := TRUE; // enables the block
+END_VAR
+VAR
+  nCount : UDINT;
+  sText : STRING(80) := 'it$'s';
+  tDelay : TIME := T#1S500MS;
+  nMask : DWORD := 16#FFFF_0000;
+  eState : E_State := E_State#Idle;
+  bInput AT %IX0.1 : BOOL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[(* outer (* nested *)
+   still a comment *)
+IF bEnable AND_THEN nCount < 10 THEN
+  nCount := nCount + 1;
+  Process(nValue := DWORD_TO_UDINT(nMask));
+END_IF]]></ST>
+    </Implementation>
+    <Method Name="Process" Id="{0a1b2c3d-0000-4000-8000-000000000002}">
+      <Declaration><![CDATA[METHOD PRIVATE Process : BOOL
+VAR_INPUT
+  nValue : UDINT;
+END_VAR
+]]></Declaration>
+      <Implementation>
+        <ST><![CDATA[Process := nValue > 0;]]></ST>
+      </Implementation>
+    </Method>
+    <Property Name="Count" Id="{0a1b2c3d-0000-4000-8000-000000000003}">
+      <Declaration><![CDATA[PROPERTY PUBLIC Count : UDINT]]></Declaration>
+      <Get Name="Get" Id="{0a1b2c3d-0000-4000-8000-000000000004}">
+        <Declaration><![CDATA[]]></Declaration>
+        <Implementation>
+          <ST><![CDATA[Count := nCount;]]></ST>
+        </Implementation>
+      </Get>
+    </Property>
+    <Action Name="Reset" Id="{0a1b2c3d-0000-4000-8000-000000000005}">
+      <Implementation>
+        <ST><![CDATA[nCount := 0;]]></ST>
+      </Implementation>
+    </Action>
+    <Transition Name="Done" Id="{0a1b2c3d-0000-4000-8000-000000000006}">
+      <Implementation>
+        <ST><![CDATA[nCount >= 10]]></ST>
+      </Implementation>
+    </Transition>
+    <LineIds Name="FB_Sample">
+      <LineId Id="9" Count="0" />
+    </LineIds>
+    <LineIds Name="FB_Sample.Process">
+      <LineId Id="2" Count="0" />
+    </LineIds>
+  </POU>
+</TcPlcObject>

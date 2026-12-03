@@ -1,0 +1,165 @@
+'use strict';
+
+// Run from the repository root with: node --test
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const core = require('../catseye.user.js');
+
+const SAMPLE = fs.readFileSync(path.join(__dirname, 'fixtures', 'FB_Sample.TcPOU'), 'utf8');
+const SAMPLE_LINES = SAMPLE.split(/\r?\n/);
+
+/** Tokens of one line as "type:text" strings, ignoring the base 'code' ranges. */
+function tokensOf(text, tokens) {
+  return tokens.filter((t) => t.t !== 'code').map((t) => `${t.t}:${text.slice(t.s, t.e)}`);
+}
+
+function stTokens(lines) {
+  const st = core.newState(true);
+  return lines.map((line) => {
+    const out = [];
+    core.tokenizeST(line, 0, line.length, st, out);
+    return tokensOf(line, out);
+  });
+}
+
+test('tokenizer: declarations, types and literals', () => {
+  const [def, str, lits, addr] = stTokens([
+    'FUNCTION_BLOCK FB_Sample EXTENDS FB_Base IMPLEMENTS I_A, I_B',
+    "  sText : STRING(80) := 'it$'s // not a comment';",
+    '  t : TIME := T#1S500MS; n : DWORD := 16#FFFF_0000; e : E_State := E_State#Idle; r := 1.5E-3;',
+    '  bInput AT %IX0.1 : BOOL;',
+  ]);
+  assert.deepEqual(def, ['kw:FUNCTION_BLOCK', 'def:FB_Sample', 'kw:EXTENDS', 'type:FB_Base', 'kw:IMPLEMENTS', 'type:I_A', 'type:I_B']);
+  assert.deepEqual(str, ['type:STRING', 'lit:80', "str:'it$'s // not a comment'"]);
+  assert.deepEqual(lits, ['type:TIME', 'lit:T#1S500MS', 'type:DWORD', 'lit:16#FFFF_0000', 'lit:E_State#Idle', 'lit:1.5E-3']);
+  assert.deepEqual(addr, ['kw:AT', 'lit:%IX0.1', 'type:BOOL']);
+});
+
+test('tokenizer: nested block comments continue across lines', () => {
+  const [first, second, third] = stTokens(['(* outer (* nested *)', '   still a comment *) x := 1;', 'y := 2; /* block */']);
+  assert.deepEqual(first, ['cmt:(* outer (* nested *)']);
+  assert.deepEqual(second, ['cmt:   still a comment *)', 'lit:1']);
+  assert.deepEqual(third, ['lit:2', 'cmt:/* block */']);
+});
+
+test('tokenizer: calls, conversions, pragmas and method headers', () => {
+  const [call, pragma, method] = stTokens([
+    'x := DWORD_TO_UDINT(n) + TO_INT(y) + nTimeout_TO_Value + fb.Run (a := 1);',
+    "{attribute 'hide'}",
+    'METHOD PUBLIC ABSTRACT Foo : BOOL',
+  ]);
+  assert.deepEqual(call, ['fn:DWORD_TO_UDINT', 'fn:TO_INT', 'fn:Run', 'lit:1']);
+  assert.deepEqual(pragma, ["prag:{attribute 'hide'}"]);
+  assert.deepEqual(method, ['kw:METHOD', 'kw:PUBLIC', 'kw:ABSTRACT', 'def:Foo', 'type:BOOL']);
+});
+
+test('classifier: whole file from the first line', () => {
+  const st = core.newState(false);
+  const res = SAMPLE_LINES.map((line) => ({ line, ...core.classifyLine(line, st) }));
+  const find = (needle) => res.find((r) => r.line.includes(needle));
+
+  const decl = find('<Declaration><![CDATA[{attribute');
+  assert.deepEqual(tokensOf(decl.line, decl.tokens), ['xml:    <Declaration><![CDATA[', "prag:{attribute 'hide_all_locals'}"]);
+
+  const fb = find('FUNCTION_BLOCK FB_Sample');
+  assert.deepEqual(tokensOf(fb.line, fb.tokens).slice(0, 2), ['kw:FUNCTION_BLOCK', 'def:FB_Sample']);
+
+  const endDecl = find('END_VAR]]></Declaration>');
+  assert.deepEqual(tokensOf(endDecl.line, endDecl.tokens), ['kw:END_VAR', 'xml:]]>', 'xml:</Declaration>']);
+
+  const comment = find('still a comment');
+  assert.equal(tokensOf(comment.line, comment.tokens)[0], 'cmt:   still a comment *)');
+
+  const method = find('<Method Name="Process"');
+  assert.deepEqual(method.header, { tag: 'Method', name: 'Process' });
+  assert.ok(tokensOf(method.line, method.tokens).includes('xname:Process'));
+  assert.ok(method.tokens.some((t) => t.t === 'noise'), 'the Id attribute is dimmed further');
+
+  assert.equal(find('</Implementation>').noise, 'scaffold');
+  assert.equal(find('<?xml').noise, 'scaffold');
+  assert.equal(find('<LineIds Name="FB_Sample">').noise, 'lineids');
+  assert.equal(find('<LineId Id="9"').noise, 'lineids');
+  assert.equal(find('<Declaration><![CDATA[]]></Declaration>').noise, 'scaffold');
+  assert.equal(find('PROPERTY PUBLIC Count').noise, null);
+});
+
+test('classifier: a hunk that starts inside a CDATA section', () => {
+  const start = SAMPLE_LINES.findIndex((l) => l.includes('nCount := nCount + 1'));
+  const st = core.newState(); // unknown, as at the top of a diff hunk
+  const res = SAMPLE_LINES.slice(start, start + 4).map((line) => ({ line, ...core.classifyLine(line, st) }));
+  assert.deepEqual(tokensOf(res[0].line, res[0].tokens), ['lit:1']);
+  assert.deepEqual(tokensOf(res[2].line, res[2].tokens), ['kw:END_IF', 'xml:]]>', 'xml:</ST>']);
+  assert.equal(res[3].noise, 'scaffold');
+  assert.equal(st.cdata, false);
+});
+
+test('classifier: a hunk that starts on XML', () => {
+  const st = core.newState();
+  const r = core.classifyLine('    <Implementation>', st);
+  assert.equal(st.cdata, false);
+  assert.equal(r.noise, 'scaffold');
+  const code = core.classifyLine('      <ST><![CDATA[IF a THEN', st);
+  assert.deepEqual(tokensOf('      <ST><![CDATA[IF a THEN', code.tokens), ['xml:      <ST><![CDATA[', 'kw:IF', 'kw:THEN']);
+  assert.equal(st.cdata, true);
+});
+
+test('parser: sections, labels and line numbers', () => {
+  const model = core.parseTwinCAT(SAMPLE);
+  assert.equal(model.label, 'FUNCTION_BLOCK');
+  assert.equal(model.name, 'FB_Sample');
+  assert.deepEqual(model.sections.map((s) => `${s.label} ${s.name}`), [
+    'FUNCTION_BLOCK FB_Sample',
+    'METHOD Process',
+    'PROPERTY Count',
+    'GET Count.Get',
+    'ACTION Reset',
+    'TRANSITION Done',
+  ]);
+  const [main, method, prop, get] = model.sections;
+  assert.equal(main.meta, 'EXTENDS FB_Base IMPLEMENTS I_Sample');
+  assert.equal(method.meta, 'PRIVATE : BOOL');
+  assert.equal(prop.meta, 'PUBLIC : UDINT');
+  assert.equal(get.decl, null, 'empty accessor declarations are left out');
+  assert.equal(get.depth, 1);
+
+  // Every block's first line points at the file line that holds it.
+  for (const s of model.sections) {
+    for (const block of [s.decl, s.impl]) {
+      if (!block || !block.text) continue;
+      const first = block.text.split(/\r?\n/)[0];
+      assert.ok(SAMPLE_LINES[block.line - 1].includes(first), `${s.name}: line ${block.line}`);
+    }
+  }
+});
+
+test('parser: other object kinds', () => {
+  const wrap = (inner) => `<?xml version="1.0" encoding="utf-8"?>\n<TcPlcObject Version="1.1.0.1">\n${inner}\n</TcPlcObject>`;
+  const enumType = core.parseTwinCAT(wrap('<DUT Name="E_Mode" Id="{x}"><Declaration><![CDATA[TYPE E_Mode :\n(\n  Off := 0,\n  On\n) DINT;\nEND_TYPE]]></Declaration></DUT>'));
+  assert.equal(enumType.label, 'ENUM');
+  const struct = core.parseTwinCAT(wrap('<DUT Name="ST_X" Id="{x}"><Declaration><![CDATA[TYPE ST_X :\nSTRUCT\n  a : INT;\nEND_STRUCT\nEND_TYPE]]></Declaration></DUT>'));
+  assert.equal(struct.label, 'STRUCT');
+  const gvl = core.parseTwinCAT(wrap('<GVL Name="GVL_Main" Id="{x}"><Declaration><![CDATA[VAR_GLOBAL\n  x : INT;\nEND_VAR]]></Declaration></GVL>'));
+  assert.equal(gvl.label, 'GVL');
+  const itf = core.parseTwinCAT(wrap('<Itf Name="I_Run" Id="{x}"><Declaration><![CDATA[INTERFACE I_Run EXTENDS __SYSTEM.IQueryInterface]]></Declaration>' +
+    '<Method Name="Run" Id="{y}"><Declaration><![CDATA[METHOD Run : BOOL]]></Declaration></Method></Itf>'));
+  assert.equal(itf.label, 'INTERFACE');
+  assert.deepEqual(itf.sections.map((s) => s.name), ['I_Run', 'Run']);
+  assert.equal(core.parseTwinCAT('<Project/>'), null);
+});
+
+test('parser: graphical implementations are kept as XML', () => {
+  const src = '<TcPlcObject><POU Name="MAIN" Id="{x}"><Declaration><![CDATA[PROGRAM MAIN]]></Declaration>' +
+    '<Implementation><SFC><XmlArchive><Data/></XmlArchive></SFC></Implementation></POU></TcPlcObject>';
+  const main = core.parseTwinCAT(src).sections[0];
+  assert.equal(main.impl.lang, 'SFC');
+  assert.equal(main.impl.raw, '<SFC><XmlArchive><Data/></XmlArchive></SFC>');
+});
+
+test('parser: code split over two CDATA sections is joined', () => {
+  const src = '<TcPlcObject><POU Name="P" Id="{x}"><Declaration><![CDATA[PROGRAM P]]></Declaration>' +
+    "<Implementation><ST><![CDATA[s := ']]]]><![CDATA[>';]]></ST></Implementation></POU></TcPlcObject>";
+  assert.equal(core.parseTwinCAT(src).sections[0].impl.text, "s := ']]>';");
+});
