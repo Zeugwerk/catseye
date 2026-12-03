@@ -5,11 +5,13 @@ Greasy Fork is the main public catalogue of userscripts. A listing there makes C
 ## Set up the listing
 
 1. Sign in at [greasyfork.org](https://greasyfork.org/) (GitHub sign-in works).
-2. Open your profile and choose **Post a script** → **Import a script**, or post it and then set up syncing under the script's **Admin** tab.
-3. Sync URL: `https://raw.githubusercontent.com/Zeugwerk/catseye/main/catseye.user.js`
+2. Open [greasyfork.org/en/import](https://greasyfork.org/en/import) (**Import scripts**; *Publish a script* only takes pasted code and has no sync option). Enter
+   `https://raw.githubusercontent.com/Zeugwerk/catseye/main/catseye.user.js`
+   leave the language on *detect*, choose sync type **Automatic** (Greasy Fork checks the URL about once a day) and submit.
    - Greasy Fork syncs from files in the repository, not from release assets.
-   - Sync type **Automatic** checks the URL about once a day. For immediate updates, choose **Webhook** and add the webhook Greasy Fork shows (URL and secret) under the repository's *Settings → Webhooks*, content type `application/json`, push events only.
-4. Paste the description below into the listing's additional info, and set the license to MIT (taken from `@license`).
+   - If the script is already published, set the same URL under the script's **Admin** tab → **Source Syncing** instead.
+3. For updates right after each push, open [greasyfork.org/en/users/webhook-info](https://greasyfork.org/en/users/webhook-info). It shows a payload URL and a secret; add them under the repository's *Settings → Webhooks*, content type `application/json`, push events only. Greasy Fork matches pushes to the script by the sync URL.
+4. Paste the description below into the listing's additional info under the script's **Admin** tab. The license (MIT) comes from `@license`.
 
 Greasy Fork replaces `@updateURL` and `@downloadURL` with its own URLs, so copies installed from Greasy Fork update from Greasy Fork and copies installed from GitHub update from GitHub releases. Both follow `@version`: a userscript manager installs an update only when the version goes up, so raise `@version` for every release as described in the README.
 
