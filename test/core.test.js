@@ -75,7 +75,10 @@ test('classifier: whole file from the first line', () => {
 
   const method = find('<Method Name="Process"');
   assert.deepEqual(method.header, { tag: 'Method', name: 'Process' });
-  assert.ok(tokensOf(method.line, method.tokens).includes('xname:Process'));
+  assert.deepEqual(tokensOf(method.line, method.tokens).slice(0, 4), ['xml:    <', 'xtag:Method', 'xml: Name="', 'xname:Process']);
+  const get = find('<Get Name="Get"');
+  assert.ok(tokensOf(get.line, get.tokens).includes('xtag:Get'));
+  assert.ok(!get.tokens.some((t) => t.t === 'xname'), 'accessor names repeat the tag and stay faint');
   assert.ok(method.tokens.some((t) => t.t === 'noise'), 'the Id attribute is dimmed further');
 
   assert.equal(find('</Implementation>').noise, 'scaffold');

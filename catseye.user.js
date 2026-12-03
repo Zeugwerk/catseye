@@ -219,15 +219,23 @@
 
   function tokenizeXml(text, from, to, out) {
     const seg = text.slice(from, to);
-    const objTag = HEADER_RE.test(seg);
+    const header = HEADER_RE.exec(seg);
+    const objTag = !!header;
     let last = 0;
     const push = (s, e, t) => { if (e > s) out.push({ s: from + s, e: from + e, t }); };
+    if (header) {
+      // Object headers such as <Method Name="Clear" Id="{...}"> read as "Method Clear".
+      const tagStart = header.index + 1;
+      push(0, tagStart, 'xml');
+      push(tagStart, tagStart + header[1].length, 'xtag');
+      last = tagStart + header[1].length;
+    }
     RE_XML_ATTR.lastIndex = 0;
     let m;
     while ((m = RE_XML_ATTR.exec(seg))) {
       const name = m[1];
       const valueStart = m.index + m[0].length - m[2].length;
-      if (name === 'Name' && objTag) {
+      if (name === 'Name' && objTag && header[2] !== header[1]) { // <Get Name="Get"> needs no second "Get"
         push(last, valueStart + 1, 'xml');
         push(valueStart + 1, valueStart + m[2].length - 1, 'xname');
         last = valueStart + m[2].length - 1;
@@ -530,7 +538,7 @@
   const STORAGE_KEY = 'catseye';
   const debug = { anyFile: false };
 
-  const settings = Object.assign({ hl: true, xml: 'dim', view: 'tc' }, (() => {
+  const settings = Object.assign({ hl: true, xml: 'hide', view: 'tc' }, (() => {
     try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch (e) { return {}; }
   })());
   const saveSettings = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) { /* storage blocked */ } };
@@ -552,9 +560,10 @@
     str: 'var(--color-prettylights-syntax-string, var(--ds-text-accent-teal, #0a3069))',
     cmt: 'var(--color-prettylights-syntax-comment, var(--ds-text-subtlest, #59636e))',
     prag: 'var(--color-prettylights-syntax-variable, var(--ds-text-accent-orange, #953800))',
-    xml: `color-mix(in srgb, ${MUTED} 70%, transparent)`,
+    xml: `color-mix(in srgb, ${MUTED} 40%, transparent)`,
+    xtag: MUTED,
     xname: 'var(--fgColor-accent, var(--ds-link, #0969da))',
-    noise: `color-mix(in srgb, ${MUTED} 40%, transparent)`,
+    noise: `color-mix(in srgb, ${MUTED} 22%, transparent)`,
   };
   const UI = {
     fg: 'var(--fgColor-default, var(--ds-text, #1f2328))',
@@ -575,7 +584,7 @@
       ...HL_TYPES.map((t) => `::highlight(tcv-${t}) { color: ${COLORS[t]}; }`),
       `html[data-tcv-xml="hide"] [data-tcv-noise] { display: none !important; }`,
       `[data-tcv-mode="tc"] > :not(.tcv-host) { display: none !important; }`,
-      `tr[data-tcv-head] > td.diff-text-cell, tr[data-tcv-head] > td.blob-code, [data-qa="code-line"][data-tcv-head] { box-shadow: inset 0 1px 0 ${UI.border}; }`,
+      `tr[data-tcv-head] > td.diff-text-cell, tr[data-tcv-head] > td.blob-code, [data-qa="code-line"][data-tcv-head] { box-shadow: inset 0 1px 0 color-mix(in srgb, ${UI.accent} 50%, transparent); }`,
     ].join('\n');
     const style = document.createElement('style');
     style.id = 'tcv-style';
@@ -880,7 +889,7 @@
     pre.code { margin: 0; padding: 2px 0 8px; font: 12px/20px ${UI.mono}; tab-size: 4; -moz-tab-size: 4; white-space: pre; overflow-x: auto; color: ${COLORS.code}; }
     .blk.decl pre.code { background: color-mix(in srgb, ${UI.bgMuted} 60%, transparent); }
     .l { min-height: 20px; padding-right: 16px; }
-    .l::before { content: attr(data-n); display: inline-block; width: 40px; margin-right: 16px; text-align: right; color: ${COLORS.noise}; user-select: none; cursor: pointer; }
+    .l::before { content: attr(data-n); display: inline-block; width: 40px; margin-right: 16px; text-align: right; color: color-mix(in srgb, ${UI.muted} 60%, transparent); user-select: none; cursor: pointer; }
     .l:hover { background: ${UI.bgMuted}; }
     .l:hover::before { color: ${UI.muted}; }
     .empty { font-size: 12px; color: ${UI.muted}; font-style: italic; padding: 2px 12px 8px 60px; }
