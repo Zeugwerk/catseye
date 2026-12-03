@@ -1,10 +1,11 @@
 // ==UserScript==
 // @name         Cat's Eye
 // @namespace    catseye
-// @version      0.2.0
+// @version      0.2.1
 // @description  Readable TwinCAT 3 sources on GitHub and Bitbucket: Structured Text highlighting in diffs, XML scaffolding dimmed or hidden, and a readable view for .TcPOU, .TcDUT, .TcGVL and .TcIO files.
 // @author       Zeugwerk
 // @license      MIT
+// @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+IDxkZWZzPiA8cmFkaWFsR3JhZGllbnQgaWQ9ImlyaXMiIGN4PSI1MCUiIGN5PSI1MCUiIHI9IjU1JSI+IDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2ZmZDg0ZCIvPiA8c3RvcCBvZmZzZXQ9IjAuNyIgc3RvcC1jb2xvcj0iI2YyYTkwMCIvPiA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNiODZlMDAiLz4gPC9yYWRpYWxHcmFkaWVudD4gPC9kZWZzPiA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFmMmEzNyIvPiA8cGF0aCBkPSJNNSAzMkMxNiAxMyA0OCAxMyA1OSAzMkM0OCA1MSAxNiA1MSA1IDMyWiIgZmlsbD0idXJsKCNpcmlzKSIvPiA8cGF0aCBkPSJNMzIgMTRDMzcuNSAyMiAzNy41IDQyIDMyIDUwQzI2LjUgNDIgMjYuNSAyMiAzMiAxNFoiIGZpbGw9IiMxMDE2MWUiLz4gPGNpcmNsZSBjeD0iMzguNSIgY3k9IjI0LjUiIHI9IjMuMiIgZmlsbD0iI2ZmZmZmZiIgZmlsbC1vcGFjaXR5PSIwLjkiLz4gPC9zdmc+
 // @homepageURL  https://github.com/Zeugwerk/catseye
 // @supportURL   https://github.com/Zeugwerk/catseye/issues
 // @updateURL    https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js
