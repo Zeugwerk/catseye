@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cat's Eye
 // @namespace    catseye
-// @version      0.2.1
+// @version      0.2.2
 // @description  Readable TwinCAT 3 sources on GitHub and Bitbucket: Structured Text highlighting in diffs, XML scaffolding dimmed or hidden, and a readable view for .TcPOU, .TcDUT, .TcGVL and .TcIO files.
 // @author       Zeugwerk
 // @license      MIT
@@ -577,6 +577,7 @@
 
   const TC_FILE_RE = /\.(tcpou|tcdut|tcgvl|tcio)\b/i;
   const NAME = "Cat's Eye";
+  const BRAND = { name: 'Zeugwerk', url: 'https://zeugwerk.at' };
   const STORAGE_KEY = 'catseye';
   const debug = { anyFile: false };
 
@@ -994,6 +995,8 @@
     .title { font: 13px/20px ${UI.mono}; }
     .title b { color: ${COLORS.kw}; font-weight: 600; }
     .spacer { flex: 1; }
+    .by { font-size: 12px; color: ${UI.muted}; text-decoration: none; }
+    .by:hover { color: ${UI.accent}; text-decoration: underline; }
     .seg { display: inline-flex; border: 1px solid ${UI.border}; border-radius: 6px; overflow: hidden; }
     button { font: 12px/18px ${UI.sans}; color: ${UI.fg}; background: transparent; border: 0; padding: 2px 10px; cursor: pointer; }
     .seg button + button { border-left: 1px solid ${UI.border}; }
@@ -1132,9 +1135,10 @@
     host.className = 'tcv-host';
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `<style>${PANEL_CSS}</style><div class="panel ${ad.framed ? 'framed' : 'frameless'}"><div class="bar">` +
-      `<span class="brand">TwinCAT</span><span class="title">Loading\u2026</span><span class="spacer"></span>` +
+      `<span class="brand">${NAME}</span><span class="title">Loading\u2026</span><span class="spacer"></span>` +
       `<span class="tools"></span>` +
       `<span class="seg"><button data-view="tc">Readable</button><button data-view="xml">XML</button></span>` +
+      `<a class="by" href="${BRAND.url}" target="_blank" rel="noopener">by ${BRAND.name}</a>` +
       `</div><div class="body"></div></div>`;
     mount.insertBefore(host, mount.firstChild);
     view = { key, host, mount, shadow, ad, ok: false };
@@ -1205,7 +1209,9 @@
         .main.off { color: ${UI.muted}; }
         .pop { position: absolute; left: 0; bottom: 36px; min-width: 240px; padding: 10px 12px; background: ${UI.bg}; border: 1px solid ${UI.border}; border-radius: 8px; box-shadow: 0 4px 16px rgba(0,0,0,.2); }
         .pop[hidden] { display: none; }
-        .ttl { font-weight: 600; margin-bottom: 6px; }
+        .ttl { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 600; margin-bottom: 6px; }
+        .by { font-weight: 400; color: ${UI.muted}; text-decoration: none; }
+        .by:hover { color: ${UI.accent}; text-decoration: underline; }
         label, .row { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
         .row { justify-content: space-between; }
         .seg { display: inline-flex; border: 1px solid ${UI.border}; border-radius: 6px; overflow: hidden; }
@@ -1215,7 +1221,7 @@
         .hint { color: ${UI.muted}; margin-top: 6px; max-width: 240px; }
       </style><div class="wrap">
         <div class="pop" hidden>
-          <div class="ttl">${NAME}</div>
+          <div class="ttl"><span>${NAME}</span><a class="by" href="${BRAND.url}" target="_blank" rel="noopener">by ${BRAND.name}</a></div>
           <label><input type="checkbox" data-k="hl"> Highlight Structured Text</label>
           <div class="row">XML scaffolding <span class="seg"><button data-xml="dim">Dim</button><button data-xml="hide">Hide</button></span></div>
           <div class="hint">Hide removes the XML from diffs and shows object headers as METHOD Name.</div>
