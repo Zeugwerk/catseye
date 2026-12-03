@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check catseye.user.js
+      - run: node --test
+
+  # A tag vX.Y.Z publishes catseye.user.js as a release asset. Installed copies update from
+  # https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches @version
+        run: |
+          version=$(sed -n 's|^// @version *||p' catseye.user.js | tr -d '[:space:]')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match @version $version in catseye.user.js"
+            exit 1
+          fi
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" catseye.user.js --title "Cat's Eye $GITHUB_REF_NAME" --generate-notes

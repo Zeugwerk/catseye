@@ -24,15 +24,14 @@ Handled file types: `.TcPOU`, `.TcDUT`, `.TcGVL`, `.TcIO`.
 
 ## Install
 
-1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/) (Chrome, Edge, Firefox). Any manager that supports `@match` and `@grant none` should work, since the script uses no `GM_*` functions.
-   - Chrome and Edge: open the manager's extension details and turn on **Allow User Scripts** (or developer mode on older versions); without it, Manifest V3 managers cannot run scripts.
-2. Add the script:
-   - Tampermonkey: Dashboard → Utilities → *Import from file* → `catseye.user.js`, or create a new script and paste the file's content.
-   - Violentmonkey: drag `catseye.user.js` onto the dashboard, or create a new script and paste it.
-   - Once the file is published, opening its raw URL (ending in `.user.js`) offers the install directly.
+1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/). Any manager that supports `@match` and `@grant none` works.
+   - Chrome, Edge, Vivaldi and other Chromium browsers: open the manager's extension details and turn on **Allow User Scripts** (or **Developer mode** on the extensions page); without it, the manager cannot run scripts.
+2. Open **[catseye.user.js](https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js)** and confirm the install in the manager.
 3. Open a TwinCAT diff or file on GitHub or Bitbucket.
 
-Browser support: diff highlighting needs the CSS Custom Highlight API (Chrome and Edge 105+, Safari 17.2+, Firefox 140+). The readable file view works without it.
+Updates arrive by themselves: the manager checks the same link (Tampermonkey once a day by default) and installs a release with a higher `@version`. To update right away, use the manager's *Check for updates*.
+
+Browser support: diff highlighting needs the CSS Custom Highlight API (Chrome, Edge and Vivaldi 105+, Safari 17.2+, Firefox 140+). The readable file view works without it.
 
 ## Settings
 
@@ -62,3 +61,16 @@ node --test
 The tests in `test/` cover the Structured Text tokenizer, the XML/CDATA line classifier (including diff hunks that start inside a CDATA section) and the TwinCAT object parser, using `test/fixtures/FB_Sample.TcPOU`.
 
 In the browser, `window.CatsEye` exposes the core, the settings and `refresh()` for debugging; setting `CatsEye.debug.anyFile = true` and calling `refresh()` applies the diff handling to every file on the page.
+
+To try local changes without reinstalling, disable the released script and create a Tampermonkey script that holds only the header block plus a `@require` of your working copy, for example `// @require file:///C:/src/catseye/catseye.user.js`, and turn on *Allow access to file URLs* in the manager's extension details. Each page reload then runs the file as it is on disk.
+
+## Releasing
+
+1. Raise `@version` in the header of `catseye.user.js`.
+2. Commit, then tag and push: `git tag v0.3.0` and `git push origin main v0.3.0`.
+
+The CI workflow runs the tests, checks that the tag matches `@version` and publishes `catseye.user.js` as a release asset. Installed copies pick it up at their next update check. Commit messages starting with `feat`, `fix` or `doc` describe the change for users; the release notes list them.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

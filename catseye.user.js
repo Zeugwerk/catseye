@@ -1,8 +1,14 @@
 // ==UserScript==
 // @name         Cat's Eye
 // @namespace    catseye
-// @version      0.1.0
+// @version      0.2.0
 // @description  Readable TwinCAT 3 sources on GitHub and Bitbucket: Structured Text highlighting in diffs, XML scaffolding dimmed or hidden, and a readable view for .TcPOU, .TcDUT, .TcGVL and .TcIO files.
+// @author       Zeugwerk
+// @license      MIT
+// @homepageURL  https://github.com/Zeugwerk/catseye
+// @supportURL   https://github.com/Zeugwerk/catseye/issues
+// @updateURL    https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js
+// @downloadURL  https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js
 // @match        https://github.com/*
 // @match        https://bitbucket.org/*
 // @match        https://raw.githubusercontent.com/*
@@ -1283,6 +1289,7 @@
     }
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
-  window.CatsEye = { version: '0.1.0', core, settings, debug, refresh };
+  const version =(typeof GM_info === 'object' && GM_info.script && GM_info.script.version) || 'dev';
+  window.CatsEye = { version, core, settings, debug, refresh };
   scan();
 })();
