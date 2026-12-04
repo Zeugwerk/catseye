@@ -22,14 +22,35 @@ TwinCAT stores every POU, DUT, GVL and interface as XML with the Structured Text
 ## Install
 
 1. Install a userscript manager: [Tampermonkey](https://www.tampermonkey.net/) or [Violentmonkey](https://violentmonkey.github.io/).
-   - Chrome, Edge, Vivaldi and other Chromium browsers: open the manager's extension details and turn on **Allow User Scripts** (or **Developer mode** on the extensions page); without it, the manager cannot run scripts.
-2. Open **[catseye.user.js](https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js)**. The manager shows its install page with the script's name, version and the sites it runs on; click **Install**.
+2. **Chrome, Edge, Vivaldi, Brave and other Chromium browsers:** allow the manager to run scripts. Without this step it installs scripts but runs none of them, and nothing changes on the page.
+   1. Open the browser's extensions page and turn on **Developer mode**:
+
+      | Browser | Extensions page | Developer mode switch |
+      | --- | --- | --- |
+      | Chrome | `chrome://extensions` | top right |
+      | Edge | `edge://extensions` | left sidebar, near the bottom (in a narrow window, open the sidebar with ☰ first) |
+      | Vivaldi | `vivaldi://extensions` | top right |
+      | Brave | `brave://extensions` | top right |
+
+   2. Click **Details** under Tampermonkey (or Violentmonkey). If there is an **Allow User Scripts** switch, turn it on as well.
+
+   Firefox and Safari need neither step.
+3. Open **[catseye.user.js](https://github.com/Zeugwerk/catseye/releases/latest/download/catseye.user.js)**. The manager shows its install page with the script's name, version and the sites it runs on; click **Install**.
    - Or install it from **[Greasy Fork](https://greasyfork.org/scripts/608913-cat-s-eye)** with the *Install this script* button. Both are the same script; a copy installed from Greasy Fork updates from Greasy Fork, one installed from the link above updates from GitHub releases.
-3. Open a pull request or commit with `.TcPOU`, `.TcDUT`, `.TcGVL` or `.TcIO` changes on GitHub or Bitbucket, or one of those files.
+4. Open a pull request or commit with `.TcPOU`, `.TcDUT`, `.TcGVL` or `.TcIO` changes on GitHub or Bitbucket, or one of those files. Pages that were already open need a reload.
+
+Each browser has its own userscript manager with its own scripts, so repeat these steps in every browser you use.
 
 Updates arrive by themselves: the manager checks the same link (Tampermonkey once a day by default) and installs a release with a higher version. To update right away, use the manager's *Check for updates*.
 
-Browser support: diff highlighting needs the CSS Custom Highlight API (Chrome, Edge and Vivaldi 105+, Safari 17.2+, Firefox 140+). The readable file view works without it.
+Browser support: diff highlighting needs the CSS Custom Highlight API (Chrome, Edge, Vivaldi and Brave 105+, Safari 17.2+, Firefox 140+). The readable file view works without it.
+
+### Nothing changes on the page?
+
+1. Open the browser's developer tools (F12), go to **Console** and type `typeof CatsEye`.
+   - `'undefined'`: the script is not running. Check step 2 for this browser (Developer mode, and Allow User Scripts if present), check that Cat's Eye is listed and switched on in the manager's menu, then reload the page.
+   - `'object'`: the script is running. The page is probably not a TwinCAT diff or file view it knows; please [open an issue](https://github.com/Zeugwerk/catseye/issues) with the page's URL (or a description, for private repositories) and the browser.
+2. Chromium browsers may hide extension icons behind the puzzle-piece button in the toolbar; pin the manager there to see at a glance whether Cat's Eye runs on a page.
 
 ## What it does
 

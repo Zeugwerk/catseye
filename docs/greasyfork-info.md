@@ -20,6 +20,8 @@ Handled file types: `.TcPOU`, `.TcDUT`, `.TcGVL`, `.TcIO`.
 
 ## Requirements
 
-Diff highlighting needs a browser with the CSS Custom Highlight API: Chrome, Edge, Vivaldi and Brave 105+, Safari 17.2+, Firefox 140+. In Chromium browsers, turn on **Allow User Scripts** (or Developer mode) for your userscript manager.
+Diff highlighting needs a browser with the CSS Custom Highlight API: Chrome, Edge, Vivaldi and Brave 105+, Safari 17.2+, Firefox 140+.
+
+**Chrome, Edge, Vivaldi and Brave:** your userscript manager only runs scripts once you turn on **Developer mode** on the browser's extensions page (`chrome://extensions` top right, `edge://extensions` left sidebar, `vivaldi://extensions` and `brave://extensions` top right) and, if the manager's **Details** page has it, **Allow User Scripts**. Without this, the script is installed but nothing changes on the page. To check, type `typeof CatsEye` in the browser console (F12): it prints `'object'` when Cat's Eye runs.
 
 Source, issues and changelog: [github.com/Zeugwerk/catseye](https://github.com/Zeugwerk/catseye)
