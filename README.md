@@ -58,7 +58,7 @@ Browser support: diff highlighting needs the CSS Custom Highlight API (Chrome, E
 
 - Structured Text inside the XML gets syntax highlighting: keywords, types, literals, strings, comments, pragmas and calls.
 - The XML disappears (**Hide**, the default): `<Declaration><![CDATA[`, `]]></ST>`, `<Implementation>`, closing tags and `LineIds` are removed, so `<ST><![CDATA[IF bReady THEN` reads `IF bReady THEN`.
-- Object headers such as `<Method Name="Clear" Id="{...}">` read `METHOD Clear`, with a separator line above each method, property, accessor, action and transition.
+- A separator line marks where each method, property, accessor, action and transition starts. Methods and properties begin right with their declaration (`METHOD PRIVATE Clear : BOOL`); accessors, actions and transitions, which have no declaration naming them, get a header such as `GET` or `ACTION Reset`.
 - Graphical implementations (SFC, CFC, FBD, LD) are XML themselves; their lines stay visible, dimmed, so chart changes can still be reviewed.
 - **Dim** shows the original XML again, faded.
 

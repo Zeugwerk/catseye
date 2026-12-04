@@ -6,7 +6,7 @@ On GitHub (both pull request views and commit pages) and Bitbucket Cloud:
 
 - Syntax highlighting for Structured Text: keywords, types, literals, strings, comments, pragmas and calls.
 - The XML disappears: `<ST><![CDATA[IF bReady THEN` reads `IF bReady THEN`; LineIds, closing tags and empty scaffolding lines are hidden.
-- Object headers read `METHOD Clear`, `PROPERTY Count`, `GET`, `SET`, with a separator above each, so you can see which method a change belongs to.
+- A separator line marks where each method, property, accessor, action and transition starts, so you can see which method a change belongs to. Accessors, actions and transitions get a header such as `GET` or `ACTION Reset`.
 - Inline comments keep working. The TwinCAT button (bottom left) switches back to the original XML, dimmed.
 
 ## File views

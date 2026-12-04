@@ -134,6 +134,37 @@ test('stripLine: XML removed from code lines, headers rewritten', () => {
   assert.equal(strip('        <XmlArchive>').text, '        <XmlArchive>');
 });
 
+test('foldHeaders: method and property headers give way to their declaration', () => {
+  const st = core.newState(false);
+  const entries = SAMPLE_LINES.map((line) => ({ line, res: core.classifyLine(line, st), col: 'u' }));
+  const { hidden, heads } = core.foldHeaders(entries);
+  const at = (needle) => entries.findIndex((e) => e.line.includes(needle));
+
+  const method = at('<Method Name="Process"');
+  assert.ok(hidden.has(method), 'the method header is hidden');
+  assert.ok(heads.has(method + 1) && entries[method + 1].line.includes('METHOD PRIVATE Process'), 'the separator moves to the declaration');
+
+  const property = at('<Property Name="Count"');
+  assert.ok(hidden.has(property));
+  assert.ok(heads.has(property + 1));
+
+  for (const needle of ['<Get Name="Get"', '<Action Name="Reset"', '<Transition Name="Done"']) {
+    assert.ok(!hidden.has(at(needle)) && heads.has(at(needle)), `${needle} stays as a header`);
+  }
+});
+
+test('foldHeaders: a header at the end of a hunk stays, sides are kept apart', () => {
+  const res = (line) => core.classifyLine(line, core.newState(false));
+  const header = { res: res('    <Method Name="Run" Id="{1}">'), col: 'u' };
+  const end = core.foldHeaders([header, { reset: true }, { res: res('    <Implementation>'), col: 'u' }]);
+  assert.ok(!end.hidden.has(0) && end.heads.has(0));
+
+  // Split view: the declaration on the right side does not fold the left header.
+  const decl = { res: core.classifyLine('METHOD Run : BOOL', core.newState(true)), col: 'r' };
+  const split = core.foldHeaders([{ ...header, col: 'l' }, decl]);
+  assert.ok(!split.hidden.has(0));
+});
+
 test('parser: sections, labels and line numbers', () => {
   const model = core.parseTwinCAT(SAMPLE);
   assert.equal(model.label, 'FUNCTION_BLOCK');

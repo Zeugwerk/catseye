@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cat's Eye
 // @namespace    catseye
-// @version      0.2.2
+// @version      0.2.3
 // @description  Readable TwinCAT 3 sources on GitHub and Bitbucket: Structured Text highlighting in diffs, XML scaffolding dimmed or hidden, and a readable view for .TcPOU, .TcDUT, .TcGVL and .TcIO files.
 // @author       Zeugwerk
 // @license      MIT
@@ -364,6 +364,37 @@
     return { text: out, tokens, replacement: null, cuts };
   }
 
+  // Methods and properties carry their name in their declaration, which follows the header.
+  const DECLARED_HEADERS = new Set(['Method', 'Property']);
+
+  /**
+   * Decides where object separators go once the XML is removed. A <Method> or <Property> header
+   * would repeat the declaration right below it ("METHOD Clear" above "METHOD PRIVATE Clear :
+   * BOOL"), so it is hidden and its separator moves to the next visible line on the same side.
+   * Headers of accessors, actions and transitions, and headers that end a hunk, stay visible.
+   * entries: [{ res, col } | { reset: true }] in display order, res from classifyLine.
+   * Returns { hidden, heads }: sets of entry indexes to hide and to draw a separator above.
+   */
+  function foldHeaders(entries) {
+    const hidden = new Set();
+    const heads = new Set();
+    const sameSide = (a, b) => a.col === b.col || a.col === 'u' || b.col === 'u';
+    entries.forEach((e, i) => {
+      if (e.reset || !e.res.header) return;
+      if (DECLARED_HEADERS.has(e.res.header.tag)) {
+        for (let j = i + 1; j < entries.length && !entries[j].reset; j++) {
+          const n = entries[j];
+          if (!sameSide(e, n) || n.res.noise || (n.res.header && DECLARED_HEADERS.has(n.res.header.tag))) continue;
+          hidden.add(i);
+          heads.add(j);
+          return;
+        }
+      }
+      heads.add(i);
+    });
+    return { hidden, heads };
+  }
+
   // ---------------------------------------------------------------------------
   // TwinCAT XML parser (small, position-aware) and object model
   // ---------------------------------------------------------------------------
@@ -564,7 +595,7 @@
     return { kind: obj.name, label, name: obj.attrs.Name || '', sections };
   }
 
-  const core = { tokenizeST, classifyLine, stripLine, newState, cloneState, parseXml, parseTwinCAT, signature };
+  const core = { tokenizeST, classifyLine, stripLine, foldHeaders, newState, cloneState, parseXml, parseTwinCAT, signature };
 
   if (typeof document === 'undefined') {
     if (typeof module === 'object' && module.exports) module.exports = core;
@@ -904,10 +935,15 @@
   function processFile(adapter, file) {
     let sOld = newState();
     let sNew = newState();
-    const rows = new Map();
     const strip = settings.xml === 'hide' && adapter.rowHide !== false;
+    const entries = [];
     for (const rec of adapter.lines(file)) {
-      if (rec.reset) { sOld = newState(rec.cdata); sNew = newState(rec.cdata); continue; }
+      if (rec.reset) {
+        sOld = newState(rec.cdata);
+        sNew = newState(rec.cdata);
+        entries.push({ reset: true });
+        continue;
+      }
       const { text, parts } = readLine(rec.el);
       const st = rec.kind === 'del' || rec.col === 'l' ? sOld : sNew;
       const res = classifyLine(text, st);
@@ -915,14 +951,23 @@
       const plan = strip ? stripLine(text, res) : { text, tokens: res.tokens, replacement: null, cuts: [] };
       showLine(parts, plan);
       applyLine(rec.el, plan.text, plan.tokens);
-      if (rec.row && adapter.rowHide !== false) {
-        const prev = rows.get(rec.row);
-        rows.set(rec.row, {
-          noise: prev ? (prev.noise && res.noise ? prev.noise : null) : res.noise,
-          head: (prev && prev.head) || !!res.header,
-        });
-      }
+      entries.push({ row: rec.row, res, col: rec.col });
     }
+    if (adapter.rowHide === false) return;
+
+    // A row is hidden only when every cell in it is (split view has two cells per row).
+    const folded = strip ? foldHeaders(entries) : null;
+    const rows = new Map();
+    entries.forEach((e, i) => {
+      if (e.reset || !e.row) return;
+      const noise = e.res.noise || (folded && folded.hidden.has(i) ? 'header' : null);
+      const head = folded ? folded.heads.has(i) : !!e.res.header;
+      const prev = rows.get(e.row);
+      rows.set(e.row, {
+        noise: prev ? (prev.noise && noise ? prev.noise : null) : noise,
+        head: (prev && prev.head) || head,
+      });
+    });
     for (const [row, v] of rows) {
       setAttr(row, 'data-tcv-noise', v.noise);
       setAttr(row, 'data-tcv-head', v.head ? '1' : null);
@@ -1224,7 +1269,7 @@
           <div class="ttl"><span>${NAME}</span><a class="by" href="${BRAND.url}" target="_blank" rel="noopener">by ${BRAND.name}</a></div>
           <label><input type="checkbox" data-k="hl"> Highlight Structured Text</label>
           <div class="row">XML scaffolding <span class="seg"><button data-xml="dim">Dim</button><button data-xml="hide">Hide</button></span></div>
-          <div class="hint">Hide removes the XML from diffs and shows object headers as METHOD Name.</div>
+          <div class="hint">Hide removes the XML from diffs and marks where each method starts.</div>
         </div>
         <button class="main" title="${NAME} settings">TwinCAT</button>
       </div>`;
