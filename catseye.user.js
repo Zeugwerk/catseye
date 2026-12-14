@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Cat's Eye
 // @namespace    catseye
-// @version      0.2.3
+// @version      0.2.4
 // @description  Readable TwinCAT 3 sources on GitHub and Bitbucket: Structured Text highlighting in diffs, XML scaffolding dimmed or hidden, and a readable view for .TcPOU, .TcDUT, .TcGVL and .TcIO files.
 // @author       Zeugwerk
 // @license      MIT
@@ -395,6 +395,28 @@
     return { hidden, heads };
   }
 
+  /**
+   * Finds hunk boundaries in GitHub's newer diff view from data-diff-line-key ("b:28-l:22-r:28"),
+   * which carries a row's old (l) and new (r) line number. A changed line repeats the other side's
+   * last number (a deletion "l:23-r:28" below "l:22-r:28"), so only a number that skips ahead
+   * starts a new hunk. Returns a function that takes each row's key and says whether one starts there.
+   */
+  function lineKeyGaps() {
+    let lastL = null;
+    let lastR = null;
+    const num = (s) => (/^\d+$/.test(s) ? Number(s) : null);
+    return (key) => {
+      const m = /l:(\w+)-r:(\w+)/.exec(key || '');
+      if (!m) return false;
+      const l = num(m[1]);
+      const r = num(m[2]);
+      const gap = (l != null && lastL != null && l > lastL + 1) || (r != null && lastR != null && r > lastR + 1);
+      if (l != null) lastL = l;
+      if (r != null) lastR = r;
+      return gap;
+    };
+  }
+
   // ---------------------------------------------------------------------------
   // TwinCAT XML parser (small, position-aware) and object model
   // ---------------------------------------------------------------------------
@@ -595,7 +617,7 @@
     return { kind: obj.name, label, name: obj.attrs.Name || '', sections };
   }
 
-  const core = { tokenizeST, classifyLine, stripLine, foldHeaders, newState, cloneState, parseXml, parseTwinCAT, signature };
+  const core = { tokenizeST, classifyLine, stripLine, foldHeaders, lineKeyGaps, newState, cloneState, parseXml, parseTwinCAT, signature };
 
   if (typeof document === 'undefined') {
     if (typeof module === 'object' && module.exports) module.exports = core;
@@ -830,27 +852,18 @@
       files: () => $$('table[aria-label^="Diff for:"]').map((t) => ({ root: t, path: t.getAttribute('aria-label').slice(9) })),
       lines(file) {
         const out = [];
-        let lastL = null;
-        let lastR = null;
+        let gap = lineKeyGaps();
         for (const tr of file.root.querySelectorAll('tr')) {
           const cells = tr.querySelectorAll('td[data-diff-cell="text"], td.diff-text-cell');
           if (!cells.length) {
             if (tr.querySelector('td.diff-hunk-cell, td[data-diff-cell="hunk"], td[class*="HunkCell"]')) {
               out.push({ reset: true });
-              lastL = lastR = null;
+              gap = lineKeyGaps();
             }
             continue;
           }
-          // data-diff-line-key="b:8-l:8-r:8" carries the old and new line numbers; a jump in
-          // either one is a hunk boundary even where no hunk row is recognised.
-          const key = /l:(\w+)-r:(\w+)/.exec(cells[0].getAttribute('data-diff-line-key') || '');
-          if (key) {
-            const l = key[1] === 'null' ? null : Number(key[1]);
-            const r = key[2] === 'null' ? null : Number(key[2]);
-            if ((l != null && lastL != null && l !== lastL + 1) || (r != null && lastR != null && r !== lastR + 1)) out.push({ reset: true });
-            if (l != null) lastL = l;
-            if (r != null) lastR = r;
-          }
+          // Line numbers also mark hunk boundaries where no hunk row is recognised.
+          if (gap(cells[0].getAttribute('data-diff-line-key'))) out.push({ reset: true });
           cells.forEach((td, idx) => {
             const code = td.querySelector('code');
             const el = code && code.querySelector('[data-diff-text-inner], .diff-text-inner');

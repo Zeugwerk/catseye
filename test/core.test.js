@@ -165,6 +165,41 @@ test('foldHeaders: a header at the end of a hunk stays, sides are kept apart', (
   assert.ok(!split.hidden.has(0));
 });
 
+test('lineKeyGaps: changed lines repeat the other side, only skipped lines start a hunk', () => {
+  // Rows of GitHub's newer view below "@@ -20,27 +26,45 @@" of an interface whose method
+  // declaration gained /// comments.
+  const rows = [
+    ['b:27-l:21-r:27', 'ctx', '  </Method>'],
+    ['b:28-l:22-r:28', 'ctx', '  <Method Name="TaraAsync" Id="{22222222-2222-2222-2222-222222222222}">'],
+    ['b:23-l:23-r:28', 'del', '    <Declaration><![CDATA[METHOD TaraAsync'],
+    ['b:29-l:23-r:29', 'add', '    <Declaration><![CDATA[/// Tares the scale'],
+    ['b:30-l:23-r:30', 'add', 'METHOD TaraAsync'],
+    ['b:31-l:24-r:31', 'ctx', 'VAR_INPUT'],
+  ];
+  const gap = core.lineKeyGaps();
+  assert.deepEqual(rows.map(([key]) => gap(key)), [false, false, false, false, false, false]);
+
+  // The header folds onto the deleted declaration, as the adapter feeds it to foldHeaders.
+  const gap2 = core.lineKeyGaps();
+  let sOld = core.newState();
+  let sNew = core.newState();
+  const entries = [{ reset: true }];
+  for (const [key, kind, text] of rows) {
+    if (gap2(key)) entries.push({ reset: true });
+    const res = core.classifyLine(text, kind === 'del' ? sOld : sNew);
+    if (kind === 'ctx') sOld = core.cloneState(sNew);
+    entries.push({ res, col: 'u' });
+  }
+  const { hidden, heads } = core.foldHeaders(entries);
+  assert.ok(hidden.has(2) && heads.has(3), 'the header gives way to the deleted declaration');
+
+  // Lines left out between two hunks, and a new file without old line numbers.
+  const jump = core.lineKeyGaps();
+  assert.deepEqual(['b:28-l:22-r:28', 'b:46-l:40-r:46'].map(jump), [false, true]);
+  const added = core.lineKeyGaps();
+  assert.deepEqual(['b:5-l:null-r:5', 'b:6-l:null-r:6', '', null].map(added), [false, false, false, false]);
+});
+
 test('parser: sections, labels and line numbers', () => {
   const model = core.parseTwinCAT(SAMPLE);
   assert.equal(model.label, 'FUNCTION_BLOCK');
